@@ -1,0 +1,40 @@
+name: Pull Nginx x86 Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      nginx_tag:
+        description: 'Nginx tag (e.g. 1.31.11-alpine-slim)'
+        required: false
+        default: '1.31.11-alpine-slim'
+
+jobs:
+  pull-nginx:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install skopeo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+
+      - name: Pull Nginx image (amd64) and compress
+        env:
+          TAG: ${{ inputs.nginx_tag || '1.31.11-alpine-slim' }}
+        run: |
+          skopeo copy \
+            --override-arch amd64 \
+            --dest-compress \
+            --dest-compress-format gzip \
+            --dest-compress-level 9 \
+            docker://docker.io/library/nginx:${TAG} \
+            docker-archive:nginx-${TAG}-amd64.tar:nginx:${TAG}
+
+          gzip -9 nginx-${TAG}-amd64.tar
+          ls -lh nginx-${TAG}-amd64.tar.gz
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nginx-amd64
+          path: nginx-*-amd64.tar.gz
+          retention-days: 7
